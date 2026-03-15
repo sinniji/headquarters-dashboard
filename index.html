@@ -1,0 +1,102 @@
+
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>本部未確認数</title>
+  <style>
+    body { font-family: "Helvetica Neue", Arial, sans-serif; padding: 20px; background-color: #f4f4f4; color: #333; text-align: center; }
+    .container { max-width: 500px; margin: 40px auto; background: #fff; padding: 30px; border-radius: 8px; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+    h2 { margin: 0 0 20px; }
+    .table-wrapper { overflow-x: auto; text-align: left; }
+    table { border-collapse: collapse; width: 100%; }
+    th, td { border: 1px solid #ddd; padding: 12px; }
+    th { background-color: #f8f9fa; font-weight: bold; }
+    tr:nth-child(even) { background-color: #f9f9f9; }
+    td.num { text-align: center; }
+    .loading { color: #888; margin: 20px 0; }
+    .error { color: #d9534f; margin-top: 10px; font-weight: bold; }
+    .reload-btn { background-color: #007bff; color: white; border: none; cursor: pointer; font-weight: bold; padding: 8px 20px; font-size: 14px; border-radius: 4px; margin-top: 15px; }
+    .reload-btn:hover { background-color: #0056b3; }
+  </style>
+</head>
+<body>
+
+  <div class="container">
+    <h2>本部未確認数</h2>
+    <p id="loading" class="loading">読み込み中...</p>
+    <p id="error-msg" class="error" style="display:none;"></p>
+    <div id="table-container" class="table-wrapper" style="display:none;"></div>
+    <button class="reload-btn" onclick="loadSummary()">更新</button>
+  </div>
+
+  <script>
+    // ★★★ ここにGAS Web AppのURLを設定してください ★★★
+    var GAS_URL = 'https://script.google.com/macros/s/AKfycbzDNMouYtXS-ahYye6viBpEnvB__dnWwDHfaRFf5DkZ8boyviPRPTGWRMlmsM4nu2X_/exec';
+
+    function loadSummary() {
+      document.getElementById('loading').style.display = 'block';
+      document.getElementById('table-container').style.display = 'none';
+      document.getElementById('error-msg').style.display = 'none';
+
+      fetch(GAS_URL, {
+        method: 'POST',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify({ action: 'getSummary' })
+      })
+      .then(function(response) {
+        return response.text();
+      })
+      .then(function(text) {
+        try {
+          var result = JSON.parse(text);
+        } catch(e) {
+          throw new Error('サーバーからの応答を解析できませんでした');
+        }
+        if (result.status === 'error') {
+          throw new Error(result.message);
+        }
+        renderSummary(result.data);
+      })
+      .catch(function(e) {
+        document.getElementById('loading').style.display = 'none';
+        var errEl = document.getElementById('error-msg');
+        errEl.textContent = 'エラー: ' + e.message;
+        errEl.style.display = 'block';
+      });
+    }
+
+    function renderSummary(data) {
+      document.getElementById('loading').style.display = 'none';
+
+      var html = '<table>';
+      html += '<tr><th></th><th>本部未確認数</th></tr>';
+      for (var i = 0; i < data.length; i++) {
+        html += '<tr>';
+        html += '<td>' + escapeHtml(data[i].branch) + '</td>';
+        html += '<td class="num">' + data[i].count + '</td>';
+        html += '</tr>';
+      }
+      html += '</table>';
+
+      var container = document.getElementById('table-container');
+      container.innerHTML = html;
+      container.style.display = 'block';
+    }
+
+    function escapeHtml(str) {
+      if (!str) return '';
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#039;');
+    }
+
+    // ページ読み込み時に自動取得
+    loadSummary();
+  </script>
+</body>
+</html>
